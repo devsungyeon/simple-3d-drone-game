@@ -1,0 +1,1128 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Drone Obstacle Simulator - Mini</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Exo+2:wght@400;600;700&display=swap');
+
+    :root {
+      --bg-a: #dcefff;
+      --bg-b: #f2f8ff;
+      --panel: rgba(255, 255, 255, 0.86);
+      --line: rgba(40, 90, 130, 0.25);
+      --text: #17324b;
+      --accent: #e28a0b;
+      --danger: #ef476f;
+      --ok: #06d6a0;
+      --subtle: #4f7291;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      overflow: hidden;
+      font-family: 'Exo 2', 'Segoe UI', sans-serif;
+      color: var(--text);
+      background: radial-gradient(circle at 18% 16%, #f7fcff 0%, var(--bg-a) 46%, #c7e3ff 100%);
+    }
+
+    #app {
+      width: 100%;
+      height: 100%;
+      position: relative;
+    }
+
+    #hud {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      width: min(360px, calc(100% - 24px));
+      padding: 12px 14px;
+      border-radius: 14px;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      backdrop-filter: blur(6px);
+      z-index: 4;
+      pointer-events: none;
+    }
+
+    .title {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .title h1 {
+      margin: 0;
+      font-size: 17px;
+      letter-spacing: 0.4px;
+    }
+
+    .title .difficulty {
+      font-size: 12px;
+      color: var(--accent);
+      font-weight: 700;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px 12px;
+      font-size: 13px;
+    }
+
+    .label {
+      color: var(--subtle);
+    }
+
+    .value {
+      text-align: right;
+      font-weight: 600;
+    }
+
+    #batteryBarWrap {
+      margin-top: 10px;
+      width: 100%;
+      height: 10px;
+      border-radius: 999px;
+      background: rgba(20, 40, 60, 0.1);
+      overflow: hidden;
+      border: 1px solid rgba(20, 40, 60, 0.2);
+    }
+
+    #batteryBar {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, var(--ok), #a7f432);
+      transition: width 0.1s linear;
+    }
+
+    #statusLine {
+      margin-top: 8px;
+      font-size: 12px;
+      color: var(--accent);
+      min-height: 16px;
+    }
+
+    #overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 6;
+      display: grid;
+      place-items: center;
+      background: linear-gradient(145deg, rgba(231, 245, 255, 0.78), rgba(199, 227, 250, 0.82));
+      padding: 16px;
+    }
+
+    #panel {
+      width: min(740px, 100%);
+      border-radius: 18px;
+      border: 1px solid var(--line);
+      background: rgba(255, 255, 255, 0.9);
+      box-shadow: 0 25px 70px rgba(34, 73, 112, 0.24);
+      overflow: hidden;
+    }
+
+    .panelHead {
+      padding: 20px 22px 14px;
+      background: linear-gradient(120deg, rgba(255, 209, 102, 0.3), rgba(25, 166, 210, 0.22));
+      border-bottom: 1px solid var(--line);
+    }
+
+    .panelHead h2 {
+      margin: 0 0 8px;
+      font-size: 25px;
+      letter-spacing: 0.4px;
+    }
+
+    .panelHead p {
+      margin: 0;
+      color: var(--subtle);
+      font-size: 14px;
+      line-height: 1.4;
+    }
+
+    .panelBody {
+      padding: 16px 22px 20px;
+      display: grid;
+      gap: 12px;
+    }
+
+    .controls {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(160px, 1fr));
+      gap: 8px 14px;
+      font-size: 14px;
+    }
+
+    .controls div {
+      color: #25425e;
+    }
+
+    .controls span {
+      color: var(--accent);
+      font-weight: 700;
+      margin-right: 6px;
+    }
+
+    .difficultyWrap {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+      margin-top: 4px;
+    }
+
+    button,
+    select {
+      border: 1px solid var(--line);
+      background: rgba(255, 255, 255, 0.75);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 9px 12px;
+      font: inherit;
+    }
+
+    button {
+      cursor: pointer;
+      transition: transform 0.12s ease, background 0.2s ease;
+    }
+
+    button:hover {
+      transform: translateY(-1px);
+      background: rgba(255, 255, 255, 0.98);
+    }
+
+    #startBtn {
+      background: linear-gradient(100deg, #ffd166, #f4a261);
+      color: #1a1205;
+      border: none;
+      font-weight: 700;
+      margin-top: 6px;
+      width: fit-content;
+      padding: 10px 16px;
+    }
+
+    #tip {
+      font-size: 12px;
+      color: #3f6180;
+      margin-top: 2px;
+    }
+
+    #centerCross {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 10px;
+      height: 10px;
+      margin-left: -5px;
+      margin-top: -5px;
+      border-radius: 50%;
+      border: 1px solid rgba(31, 72, 104, 0.5);
+      z-index: 3;
+      pointer-events: none;
+      opacity: 0.8;
+    }
+
+    @media (max-width: 720px) {
+      .controls {
+        grid-template-columns: 1fr;
+      }
+
+      #hud {
+        font-size: 12px;
+      }
+
+      .panelHead h2 {
+        font-size: 20px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <canvas id="gameCanvas"></canvas>
+
+    <div id="hud">
+      <div class="title">
+        <h1>Drone Obstacle Simulator</h1>
+        <div class="difficulty" id="hudDifficulty">Easy</div>
+      </div>
+      <div class="grid">
+        <div class="label">맵</div><div class="value" id="mapName">-</div>
+        <div class="label">남은 시간</div><div class="value" id="timer">0.0s</div>
+        <div class="label">충돌 횟수</div><div class="value" id="collisions">0</div>
+        <div class="label">배터리</div><div class="value" id="battery">100%</div>
+        <div class="label">전방 거리 센서</div><div class="value" id="sensor">- m</div>
+        <div class="label">자동비행(F)</div><div class="value" id="autopilot">OFF</div>
+        <div class="label">최고 점수</div><div class="value" id="bestScore">0</div>
+      </div>
+      <div id="batteryBarWrap"><div id="batteryBar"></div></div>
+      <div id="statusLine">Click START to begin.</div>
+    </div>
+
+    <div id="centerCross"></div>
+
+    <div id="overlay">
+      <div id="panel">
+        <div class="panelHead">
+          <h2>드론 장애물 회피 시뮬레이터</h2>
+          <p>튜토리얼부터 레이저 맵까지 통과해 목적지에 도착하세요. 제한 시간, 배터리, 충돌을 관리하며 최고 점수를 갱신합니다.</p>
+        </div>
+        <div class="panelBody">
+          <div class="controls">
+            <div><span>WASD</span>수평 이동</div>
+            <div><span>Space / Shift</span>상승</div>
+            <div><span>Ctrl / C</span>하강</div>
+            <div><span>Mouse</span>시점 회전 (포인터 잠금)</div>
+            <div><span>F</span>자동비행 모드 토글</div>
+            <div><span>R</span>현재 맵 재시작</div>
+            <div><span>Esc</span>포인터 잠금 해제</div>
+          </div>
+
+          <div class="difficultyWrap">
+            <label for="difficultySelect">난이도</label>
+            <select id="difficultySelect">
+              <option value="easy">Easy</option>
+              <option value="hard">Hard</option>
+            </select>
+            <button id="startBtn">START MISSION</button>
+          </div>
+
+          <div id="tip">팁: 장애물 가까이에서 과속하면 충돌 패널티가 크게 누적됩니다.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.js';
+    import * as CANNON from 'https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js';
+
+    const canvas = document.getElementById('gameCanvas');
+
+    const hud = {
+      mapName: document.getElementById('mapName'),
+      timer: document.getElementById('timer'),
+      collisions: document.getElementById('collisions'),
+      battery: document.getElementById('battery'),
+      batteryBar: document.getElementById('batteryBar'),
+      sensor: document.getElementById('sensor'),
+      autopilot: document.getElementById('autopilot'),
+      bestScore: document.getElementById('bestScore'),
+      statusLine: document.getElementById('statusLine'),
+      hudDifficulty: document.getElementById('hudDifficulty')
+    };
+
+    const overlay = document.getElementById('overlay');
+    const startBtn = document.getElementById('startBtn');
+    const difficultySelect = document.getElementById('difficultySelect');
+
+    const state = {
+      started: false,
+      gameOver: false,
+      mapIndex: 0,
+      collisions: 0,
+      battery: 100,
+      remainingTime: 0,
+      autopilot: false,
+      difficulty: 'easy',
+      collisionCooldown: 0,
+      speedPenaltyCooldown: 0,
+      totalTimeUsed: 0,
+      score: 0,
+      bestScore: Number(localStorage.getItem('drone_best_score') || 0)
+    };
+
+    const DIFFICULTY = {
+      easy: {
+        speed: 9,
+        ascend: 16,
+        batteryDrain: 1.8,
+        obstacleSpeed: 0.9,
+        timeFactor: 1,
+        hitPenalty: 4
+      },
+      hard: {
+        speed: 10.5,
+        ascend: 17,
+        batteryDrain: 2.5,
+        obstacleSpeed: 1.5,
+        timeFactor: 0.8,
+        hitPenalty: 7
+      }
+    };
+
+    const maps = [
+      { id: 'tutorial', name: '튜토리얼 방', time: 65 },
+      { id: 'warehouse', name: '창고 맵', time: 75 },
+      { id: 'city', name: '도시 맵', time: 80 },
+      { id: 'laser', name: '레이저 맵', time: 85 }
+    ];
+
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.Fog(0xd9ebfa, 48, 190);
+
+    const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 500);
+
+    const renderer = new THREE.WebGLRenderer({
+      canvas,
+      antialias: false,
+      powerPreference: 'low-power'
+    });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+
+    const world = new CANNON.World({
+      gravity: new CANNON.Vec3(0, -9.82, 0)
+    });
+    world.broadphase = new CANNON.SAPBroadphase(world);
+    world.allowSleep = true;
+
+    const ambient = new THREE.AmbientLight(0xd6ecff, 0.95);
+    const dir = new THREE.DirectionalLight(0xfff7e5, 0.9);
+    dir.position.set(24, 40, 18);
+    scene.add(ambient, dir);
+
+    const skyGeo = new THREE.SphereGeometry(220, 16, 16);
+    const skyMat = new THREE.MeshBasicMaterial({
+      color: 0xcfe7ff,
+      side: THREE.BackSide,
+      fog: false
+    });
+    const sky = new THREE.Mesh(skyGeo, skyMat);
+    scene.add(sky);
+
+    const worldGroup = new THREE.Group();
+    scene.add(worldGroup);
+
+    const wallMat = new THREE.MeshLambertMaterial({ color: 0x8aa0b5 });
+    const hazardMat = new THREE.MeshLambertMaterial({ color: 0xef476f });
+    const goalMat = new THREE.MeshLambertMaterial({ color: 0x06d6a0, emissive: 0x03443a });
+    const floorMat = new THREE.MeshLambertMaterial({ color: 0xaec2d3 });
+
+    const droneMesh = new THREE.Mesh(
+      new THREE.SphereGeometry(0.45, 14, 12),
+      new THREE.MeshLambertMaterial({ color: 0xffd166, emissive: 0x2b1f00 })
+    );
+    droneMesh.castShadow = false;
+    scene.add(droneMesh);
+
+    const droneBody = new CANNON.Body({
+      mass: 1,
+      shape: new CANNON.Sphere(0.45),
+      material: new CANNON.Material({ friction: 0.03, restitution: 0.15 }),
+      linearDamping: 0.45,
+      angularDamping: 0.9
+    });
+    world.addBody(droneBody);
+
+    const floorBodyMaterial = new CANNON.Material('floor');
+    world.defaultContactMaterial = new CANNON.ContactMaterial(floorBodyMaterial, droneBody.material, {
+      friction: 0.15,
+      restitution: 0.12
+    });
+
+    const keyState = {
+      KeyW: false,
+      KeyA: false,
+      KeyS: false,
+      KeyD: false,
+      Space: false,
+      ShiftLeft: false,
+      ShiftRight: false,
+      ControlLeft: false,
+      ControlRight: false,
+      KeyC: false
+    };
+
+    const sim = {
+      objects: [],
+      hazards: [],
+      moving: [],
+      lasers: [],
+      goal: null,
+      pointerLocked: false,
+      yaw: 0,
+      pitch: 0,
+      raycaster: new THREE.Raycaster(),
+      tmpVec: new THREE.Vector3(),
+      lastTime: performance.now()
+    };
+
+    function clearLevel() {
+      for (const item of sim.objects) {
+        worldGroup.remove(item.mesh);
+        if (item.body) world.removeBody(item.body);
+      }
+      sim.objects = [];
+      sim.hazards = [];
+      sim.moving = [];
+      sim.lasers = [];
+      sim.goal = null;
+    }
+
+    function addBox({ x, y, z, sx, sy, sz, color = wallMat, hazard = false, dynamic = false }) {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), color);
+      mesh.position.set(x, y, z);
+      worldGroup.add(mesh);
+
+      let body = null;
+      if (!dynamic) {
+        body = new CANNON.Body({
+          mass: 0,
+          shape: new CANNON.Box(new CANNON.Vec3(sx / 2, sy / 2, sz / 2)),
+          position: new CANNON.Vec3(x, y, z),
+          material: floorBodyMaterial
+        });
+        world.addBody(body);
+      }
+
+      const item = { mesh, body, hazard, size: new THREE.Vector3(sx, sy, sz) };
+      sim.objects.push(item);
+      if (hazard) sim.hazards.push(item);
+      return item;
+    }
+
+    function addMovingCube({ x, y, z, sx, sy, sz, axis = 'x', range = 6, speed = 1 }) {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), hazardMat);
+      mesh.position.set(x, y, z);
+      worldGroup.add(mesh);
+
+      const body = new CANNON.Body({
+        mass: 0,
+        shape: new CANNON.Box(new CANNON.Vec3(sx / 2, sy / 2, sz / 2)),
+        position: new CANNON.Vec3(x, y, z)
+      });
+      world.addBody(body);
+
+      const item = {
+        mesh,
+        body,
+        hazard: true,
+        size: new THREE.Vector3(sx, sy, sz),
+        base: new THREE.Vector3(x, y, z),
+        axis,
+        range,
+        speed,
+        phase: Math.random() * Math.PI * 2
+      };
+
+      sim.objects.push(item);
+      sim.hazards.push(item);
+      sim.moving.push(item);
+      return item;
+    }
+
+    function addRotatingBar({ x, y, z, length = 9, thickness = 0.5, speed = 0.8 }) {
+      const pivot = new THREE.Group();
+      pivot.position.set(x, y, z);
+      worldGroup.add(pivot);
+
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(length, thickness, thickness), hazardMat);
+      pivot.add(mesh);
+
+      const item = {
+        mesh,
+        pivot,
+        body: null,
+        hazard: true,
+        rotating: true,
+        length,
+        thickness,
+        speed,
+        radius: length * 0.5
+      };
+      sim.objects.push(item);
+      sim.hazards.push(item);
+      sim.moving.push(item);
+      return item;
+    }
+
+    function addLaserGate({ x, y, z, width = 8, height = 5, pulse = 1.2 }) {
+      const group = new THREE.Group();
+      group.position.set(x, y, z);
+
+      const sideGeo = new THREE.BoxGeometry(0.35, height, 0.35);
+      const sideMat = new THREE.MeshLambertMaterial({ color: 0x94d2bd });
+      const left = new THREE.Mesh(sideGeo, sideMat);
+      const right = new THREE.Mesh(sideGeo, sideMat);
+      left.position.x = -width * 0.5;
+      right.position.x = width * 0.5;
+      group.add(left, right);
+
+      const beamGeo = new THREE.CylinderGeometry(0.09, 0.09, width, 10, 1, true);
+      const beamMat = new THREE.MeshBasicMaterial({ color: 0xff3d6f, transparent: true, opacity: 0.92 });
+      const beam = new THREE.Mesh(beamGeo, beamMat);
+      beam.rotation.z = Math.PI * 0.5;
+      beam.position.y = height * 0.52;
+      group.add(beam);
+
+      worldGroup.add(group);
+
+      const item = {
+        group,
+        beam,
+        width,
+        height,
+        pulse,
+        phase: Math.random() * Math.PI * 2,
+        active: true,
+        center: new THREE.Vector3(x, y + height * 0.52, z)
+      };
+      sim.lasers.push(item);
+      return item;
+    }
+
+    function buildCommonBounds(half = 26) {
+      const wallHeight = 8;
+      const roofY = wallHeight + 0.5;
+      addBox({ x: 0, y: -0.5, z: 0, sx: half * 2, sy: 1, sz: half * 2, color: floorMat });
+      addBox({ x: -half, y: wallHeight * 0.5, z: 0, sx: 1, sy: wallHeight, sz: half * 2 });
+      addBox({ x: half, y: wallHeight * 0.5, z: 0, sx: 1, sy: wallHeight, sz: half * 2 });
+      addBox({ x: 0, y: wallHeight * 0.5, z: -half, sx: half * 2, sy: wallHeight, sz: 1 });
+      addBox({ x: 0, y: wallHeight * 0.5, z: half, sx: half * 2, sy: wallHeight, sz: 1 });
+      addBox({ x: 0, y: roofY, z: 0, sx: half * 2, sy: 1, sz: half * 2, color: new THREE.MeshLambertMaterial({ color: 0xb9cde0 }) });
+    }
+
+    function buildMapTutorial() {
+      buildCommonBounds(24);
+
+      addBox({ x: -10, y: 2, z: -2, sx: 1.2, sy: 4, sz: 18 });
+      addBox({ x: -2, y: 2, z: 6, sx: 1.2, sy: 4, sz: 18 });
+      addBox({ x: 6, y: 2, z: -5, sx: 1.2, sy: 4, sz: 16 });
+      addBox({ x: 14, y: 2, z: 5, sx: 1.2, sy: 4, sz: 14 });
+
+      addBox({ x: -14, y: 1.5, z: 4.5, sx: 6, sy: 3, sz: 1.2 });
+      addBox({ x: -6, y: 1.5, z: -7.5, sx: 6, sy: 3, sz: 1.2 });
+      addBox({ x: 2, y: 1.5, z: 7.5, sx: 6, sy: 3, sz: 1.2 });
+      addBox({ x: 10, y: 1.5, z: -7.5, sx: 6, sy: 3, sz: 1.2 });
+
+      addRotatingBar({ x: 11, y: 2.2, z: 1, length: 7, speed: 0.75 });
+      addMovingCube({ x: 16, y: 1.8, z: 4, sx: 2, sy: 2, sz: 2, axis: 'z', range: 5, speed: 1.1 });
+    }
+
+    function buildMapWarehouse(hardMode) {
+      buildCommonBounds(28);
+
+      addBox({ x: -16, y: 2, z: 0, sx: 1.2, sy: 4, sz: 38 });
+      addBox({ x: -8, y: 2, z: -6, sx: 1.2, sy: 4, sz: 34 });
+      addBox({ x: 0, y: 2, z: 6, sx: 1.2, sy: 4, sz: 34 });
+      addBox({ x: 8, y: 2, z: -6, sx: 1.2, sy: 4, sz: 34 });
+      addBox({ x: 16, y: 2, z: 6, sx: 1.2, sy: 4, sz: 28 });
+
+      addBox({ x: -20, y: 1.5, z: -10, sx: 7, sy: 3, sz: 1.2 });
+      addBox({ x: -12, y: 1.5, z: 11, sx: 7, sy: 3, sz: 1.2 });
+      addBox({ x: -4, y: 1.5, z: -11, sx: 7, sy: 3, sz: 1.2 });
+      addBox({ x: 4, y: 1.5, z: 11, sx: 7, sy: 3, sz: 1.2 });
+      addBox({ x: 12, y: 1.5, z: -11, sx: 7, sy: 3, sz: 1.2 });
+
+      addMovingCube({ x: -6, y: 2, z: 10, sx: 2.4, sy: 2.4, sz: 2.4, axis: 'x', range: 8, speed: hardMode ? 2.3 : 1.5 });
+      addMovingCube({ x: 10, y: 2, z: -2, sx: 2.5, sy: 2.5, sz: 2.5, axis: 'z', range: 7, speed: hardMode ? 2.5 : 1.6 });
+      addRotatingBar({ x: 2, y: 2.2, z: 14, length: 8.5, speed: hardMode ? 1.7 : 1.1 });
+
+      if (hardMode) {
+        addBox({ x: 20, y: 1.6, z: -2, sx: 1.6, sy: 3.2, sz: 10 });
+      }
+    }
+
+    function buildMapCity(hardMode) {
+      buildCommonBounds(30);
+
+      const buildings = [
+        [-20, 4.5, -15, 7, 9, 7],
+        [-12, 5, -4, 8, 10, 8],
+        [-4, 5, -14, 7, 10, 7],
+        [5, 5.5, -5, 8, 11, 8],
+        [14, 5, -15, 8, 10, 8],
+        [-18, 5, 9, 8, 10, 8],
+        [-8, 5, 16, 8, 10, 8],
+        [2, 5.5, 10, 8, 11, 8],
+        [14, 5, 14, 8, 10, 8]
+      ];
+
+      for (const b of buildings) {
+        addBox({ x: b[0], y: b[1], z: b[2], sx: b[3], sy: b[4], sz: b[5] });
+      }
+
+      addBox({ x: -10, y: 1.8, z: 2, sx: 18, sy: 3.6, sz: 1.2 });
+      addBox({ x: 8, y: 1.8, z: 2, sx: 18, sy: 3.6, sz: 1.2 });
+      addBox({ x: -1, y: 1.8, z: -8, sx: 1.2, sy: 3.6, sz: 14 });
+      addBox({ x: 10, y: 1.8, z: 12, sx: 1.2, sy: 3.6, sz: 12 });
+
+      addMovingCube({ x: -2, y: 2.2, z: -2, sx: 2, sy: 2, sz: 2, axis: 'x', range: 8, speed: hardMode ? 2.4 : 1.5 });
+      addMovingCube({ x: 12, y: 2.2, z: 6, sx: 2, sy: 2, sz: 2, axis: 'z', range: 7, speed: hardMode ? 2.2 : 1.4 });
+
+      const windCount = hardMode ? 4 : 2;
+      for (let i = 0; i < windCount; i += 1) {
+        const wx = -8 + i * 6;
+        const wz = 2 + (i % 2) * 8;
+        const marker = addBox({ x: wx, y: 1.2, z: wz, sx: 4, sy: 2.4, sz: 4, color: new THREE.MeshLambertMaterial({ color: 0x118ab2 }), hazard: true });
+        marker.wind = new THREE.Vector3((i % 2 ? -1 : 1) * 4.5, 1.2, 0);
+      }
+    }
+
+    function buildMapLaser(hardMode) {
+      buildCommonBounds(26);
+
+      addBox({ x: -18, y: 1.5, z: -8, sx: 12, sy: 3, sz: 1.2 });
+      addBox({ x: -10, y: 1.5, z: 8, sx: 12, sy: 3, sz: 1.2 });
+      addBox({ x: -2, y: 1.5, z: -8, sx: 12, sy: 3, sz: 1.2 });
+      addBox({ x: 6, y: 1.5, z: 8, sx: 12, sy: 3, sz: 1.2 });
+      addBox({ x: 14, y: 1.5, z: -8, sx: 12, sy: 3, sz: 1.2 });
+
+      addBox({ x: -14, y: 1.5, z: -1, sx: 1.2, sy: 3, sz: 16 });
+      addBox({ x: -6, y: 1.5, z: 1, sx: 1.2, sy: 3, sz: 16 });
+      addBox({ x: 2, y: 1.5, z: -1, sx: 1.2, sy: 3, sz: 16 });
+      addBox({ x: 10, y: 1.5, z: 1, sx: 1.2, sy: 3, sz: 16 });
+
+      addLaserGate({ x: -10, y: 0, z: -4, width: hardMode ? 6.2 : 7.8, pulse: hardMode ? 2.1 : 1.3 });
+      addLaserGate({ x: -2, y: 0, z: 4, width: hardMode ? 6.1 : 7.8, pulse: hardMode ? 2.4 : 1.5 });
+      addLaserGate({ x: 6, y: 0, z: -4, width: hardMode ? 6 : 7.8, pulse: hardMode ? 2.7 : 1.7 });
+      addRotatingBar({ x: 14, y: 2.2, z: 4, length: 8.2, speed: hardMode ? 2 : 1.15 });
+    }
+
+    function setGoal(pos) {
+      const mesh = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.4, 0.2, 20), goalMat);
+      mesh.position.set(pos.x, 0.11, pos.z);
+      worldGroup.add(mesh);
+      sim.goal = { mesh, pos: new THREE.Vector3(pos.x, 0.11, pos.z), radius: 1.6 };
+      sim.objects.push({ mesh, body: null, hazard: false });
+    }
+
+    function loadMap(index) {
+      clearLevel();
+      state.mapIndex = index;
+
+      const map = maps[index];
+      const hardMode = state.difficulty === 'hard';
+
+      switch (map.id) {
+        case 'tutorial':
+          buildMapTutorial();
+          setGoal({ x: 20, z: 8 });
+          droneBody.position.set(-20, 1.1, -8);
+          break;
+        case 'warehouse':
+          buildMapWarehouse(hardMode);
+          setGoal({ x: 24, z: -12 });
+          droneBody.position.set(-24, 1.1, 12);
+          break;
+        case 'city':
+          buildMapCity(hardMode);
+          setGoal({ x: 24, z: 18 });
+          droneBody.position.set(-24, 1.4, -18);
+          break;
+        case 'laser':
+          buildMapLaser(hardMode);
+          setGoal({ x: 21, z: 8 });
+          droneBody.position.set(-22, 1.1, -10);
+          break;
+      }
+
+      droneBody.velocity.set(0, 0, 0);
+      droneBody.angularVelocity.set(0, 0, 0);
+      sim.yaw = 0;
+      sim.pitch = 0;
+
+      state.remainingTime = map.time * DIFFICULTY[state.difficulty].timeFactor;
+      state.collisions = 0;
+      state.battery = 100;
+      state.gameOver = false;
+      state.autopilot = false;
+      state.collisionCooldown = 0;
+      state.speedPenaltyCooldown = 0;
+      state.totalTimeUsed = 0;
+      state.score = 0;
+
+      hud.statusLine.textContent = `맵 로드: ${map.name}. 목표지점으로 이동하세요.`;
+      hud.mapName.textContent = map.name;
+      hud.autopilot.textContent = 'OFF';
+      hud.autopilot.style.color = '#17324b';
+
+      updateHUD();
+      syncCamera();
+    }
+
+    function syncCamera() {
+      camera.position.copy(droneMesh.position);
+      camera.position.y += 0.45;
+      camera.rotation.order = 'YXZ';
+      camera.rotation.y = sim.yaw;
+      camera.rotation.x = sim.pitch;
+    }
+
+    function updateHUD() {
+      hud.timer.textContent = `${Math.max(0, state.remainingTime).toFixed(1)}s`;
+      hud.collisions.textContent = String(state.collisions);
+      hud.battery.textContent = `${Math.max(0, state.battery).toFixed(0)}%`;
+      hud.batteryBar.style.width = `${Math.max(0, Math.min(100, state.battery))}%`;
+      hud.bestScore.textContent = String(state.bestScore);
+      hud.hudDifficulty.textContent = state.difficulty.toUpperCase();
+
+      if (state.battery > 55) {
+        hud.batteryBar.style.background = 'linear-gradient(90deg, #06d6a0, #a7f432)';
+      } else if (state.battery > 25) {
+        hud.batteryBar.style.background = 'linear-gradient(90deg, #ffd166, #f4a261)';
+      } else {
+        hud.batteryBar.style.background = 'linear-gradient(90deg, #ef476f, #ff6b6b)';
+      }
+    }
+
+    function applyCollisionPenalty(amount, reason = '충돌') {
+      if (state.collisionCooldown > 0) return;
+      state.collisionCooldown = 0.25;
+      state.collisions += 1;
+      state.battery -= amount;
+      hud.statusLine.textContent = `${reason}! 배터리 -${amount.toFixed(1)}%`;
+      hud.statusLine.style.color = 'var(--danger)';
+      setTimeout(() => {
+        if (!state.gameOver) {
+          hud.statusLine.style.color = 'var(--accent)';
+        }
+      }, 260);
+      updateHUD();
+    }
+
+    function finishMap(success) {
+      if (state.gameOver) return;
+      state.gameOver = true;
+      document.exitPointerLock();
+
+      if (success) {
+        const batteryUsed = 100 - Math.max(0, state.battery);
+        const base = state.difficulty === 'hard' ? 1450 : 1100;
+        const score = Math.max(
+          0,
+          Math.floor(base - state.totalTimeUsed * 9 - state.collisions * 70 - batteryUsed * 3)
+        );
+        state.score = score;
+
+        if (score > state.bestScore) {
+          state.bestScore = score;
+          localStorage.setItem('drone_best_score', String(score));
+        }
+
+        const next = state.mapIndex + 1;
+        if (next < maps.length) {
+          hud.statusLine.textContent = `클리어! 점수 ${score}. 다음 맵으로 이동합니다.`;
+          setTimeout(() => loadMap(next), 1200);
+        } else {
+          hud.statusLine.textContent = `모든 맵 클리어! 최종 점수 ${score}. START로 재도전하세요.`;
+          overlay.style.display = 'grid';
+        }
+      } else {
+        hud.statusLine.textContent = '미션 실패. START로 다시 시도하세요.';
+        overlay.style.display = 'grid';
+      }
+    }
+
+    function goalCheck() {
+      if (!sim.goal || state.gameOver) return;
+      const d = sim.goal.pos.distanceTo(droneMesh.position);
+      if (d <= sim.goal.radius) {
+        finishMap(true);
+      }
+    }
+
+    function clampDroneBounds() {
+      const p = droneBody.position;
+      const clamp = 29;
+      p.x = Math.max(-clamp, Math.min(clamp, p.x));
+      p.z = Math.max(-clamp, Math.min(clamp, p.z));
+      p.y = Math.max(0.5, Math.min(8, p.y));
+    }
+
+    function updateMovingObstacles(t) {
+      const speedMul = DIFFICULTY[state.difficulty].obstacleSpeed;
+
+      for (const obj of sim.moving) {
+        if (obj.rotating) {
+          obj.pivot.rotation.y += obj.speed * speedMul * t;
+          continue;
+        }
+
+        const v = Math.sin(performance.now() * 0.001 * obj.speed * speedMul + obj.phase) * obj.range;
+        obj.mesh.position[obj.axis] = obj.base[obj.axis] + v;
+        obj.body.position.copy(obj.mesh.position);
+      }
+
+      for (const laser of sim.lasers) {
+        const pulse = Math.sin(performance.now() * 0.001 * laser.pulse * speedMul + laser.phase);
+        laser.active = pulse > -0.2;
+        laser.beam.visible = laser.active;
+        laser.beam.material.opacity = laser.active ? 0.75 + Math.max(0, pulse) * 0.25 : 0.15;
+      }
+    }
+
+    function pointNearAABB(point, center, size, pad = 0.15) {
+      return (
+        Math.abs(point.x - center.x) <= size.x * 0.5 + pad &&
+        Math.abs(point.y - center.y) <= size.y * 0.5 + pad &&
+        Math.abs(point.z - center.z) <= size.z * 0.5 + pad
+      );
+    }
+
+    function checkHazards(dt) {
+      const pos = droneMesh.position;
+      const hitPenalty = DIFFICULTY[state.difficulty].hitPenalty;
+
+      for (const hz of sim.hazards) {
+        if (hz.wind) {
+          if (pointNearAABB(pos, hz.mesh.position, hz.size, 0.2)) {
+            droneBody.velocity.x += hz.wind.x * dt;
+            droneBody.velocity.y += hz.wind.y * 0.4 * dt;
+            if (state.speedPenaltyCooldown <= 0) {
+              state.battery -= 0.25;
+              state.speedPenaltyCooldown = 0.3;
+            }
+          }
+          continue;
+        }
+
+        if (hz.rotating) {
+          const local = pos.clone().sub(hz.pivot.position);
+          local.applyAxisAngle(new THREE.Vector3(0, 1, 0), -hz.pivot.rotation.y);
+          const half = hz.length * 0.5;
+          const near = (
+            Math.abs(local.x) <= half + 0.35 &&
+            Math.abs(local.y) <= hz.thickness + 0.35 &&
+            Math.abs(local.z) <= hz.thickness + 0.35
+          );
+          if (near) {
+            applyCollisionPenalty(hitPenalty, '회전 막대 충돌');
+            const push = new THREE.Vector3(local.x >= 0 ? 1 : -1, 0.2, local.z >= 0 ? 1 : -1).normalize();
+            droneBody.velocity.x += push.x * 3.8;
+            droneBody.velocity.z += push.z * 3.8;
+          }
+          continue;
+        }
+
+        if (pointNearAABB(pos, hz.mesh.position, hz.size, 0.25)) {
+          applyCollisionPenalty(hitPenalty, '장애물 충돌');
+        }
+      }
+
+      for (const laser of sim.lasers) {
+        if (!laser.active) continue;
+        const p = pos.clone().sub(laser.group.position);
+        if (Math.abs(p.z) < 0.45 && Math.abs(p.y - laser.height * 0.52) < 0.42 && Math.abs(p.x) < laser.width * 0.5) {
+          applyCollisionPenalty(hitPenalty + 1.2, '레이저 접촉');
+          droneBody.velocity.y += 1.2;
+        }
+      }
+    }
+
+    function measureSensorDistance() {
+      const origin = droneMesh.position.clone();
+      origin.y += 0.2;
+      const dir = new THREE.Vector3(0, 0, -1).applyEuler(camera.rotation).normalize();
+      sim.raycaster.set(origin, dir);
+      sim.raycaster.far = 40;
+
+      const intersects = sim.raycaster.intersectObjects(worldGroup.children, true);
+      const d = intersects.length ? intersects[0].distance : 40;
+      hud.sensor.textContent = `${d.toFixed(1)} m`;
+      hud.sensor.style.color = d < 3.5 ? '#ef476f' : d < 8 ? '#e28a0b' : '#17324b';
+      return d;
+    }
+
+    function getAutoPilotMove() {
+      const origin = droneMesh.position.clone();
+      origin.y += 0.25;
+
+      const forward = new THREE.Vector3(0, 0, -1).applyEuler(camera.rotation).normalize();
+      const right = new THREE.Vector3(1, 0, 0).applyEuler(camera.rotation).normalize();
+      const up = new THREE.Vector3(0, 1, 0);
+
+      function cast(dir, far = 14) {
+        sim.raycaster.set(origin, dir);
+        sim.raycaster.far = far;
+        const hits = sim.raycaster.intersectObjects(worldGroup.children, true);
+        return hits.length ? hits[0].distance : far;
+      }
+
+      const f = cast(forward);
+      const l = cast(right.clone().multiplyScalar(-1));
+      const r = cast(right);
+      const u = cast(up, 7);
+      const d = cast(up.clone().multiplyScalar(-1), 7);
+
+      const toGoal = sim.goal.pos.clone().sub(droneMesh.position);
+      const horizGoal = toGoal.clone().setY(0).normalize();
+
+      const steer = new THREE.Vector3();
+      steer.add(horizGoal.multiplyScalar(1.35));
+
+      if (f < 3.5) {
+        steer.add(right.clone().multiplyScalar((l > r ? -1 : 1) * 2.4));
+        if (u > 1.8) steer.y += 0.5;
+      }
+
+      if (d < 0.8) steer.y += 0.7;
+      if (u < 1.3) steer.y -= 0.5;
+      if (toGoal.y > 0.8) steer.y += 0.65;
+      if (toGoal.y < -0.8) steer.y -= 0.5;
+
+      return steer.normalize();
+    }
+
+    function updatePlayerControl(dt) {
+      const conf = DIFFICULTY[state.difficulty];
+      const forward = new THREE.Vector3(0, 0, -1).applyEuler(camera.rotation).setY(0).normalize();
+      const right = new THREE.Vector3(1, 0, 0).applyEuler(camera.rotation).setY(0).normalize();
+      const move = new THREE.Vector3();
+
+      if (state.autopilot) {
+        move.copy(getAutoPilotMove());
+      } else {
+        if (keyState.KeyW) move.add(forward);
+        if (keyState.KeyS) move.add(forward.clone().multiplyScalar(-1));
+        if (keyState.KeyD) move.add(right);
+        if (keyState.KeyA) move.add(right.clone().multiplyScalar(-1));
+        if (keyState.Space || keyState.ShiftLeft || keyState.ShiftRight) move.y += 1;
+        if (keyState.ControlLeft || keyState.ControlRight || keyState.KeyC) move.y -= 1;
+      }
+
+      if (move.lengthSq() > 0) {
+        move.normalize();
+        droneBody.velocity.x += move.x * conf.speed * dt;
+        droneBody.velocity.z += move.z * conf.speed * dt;
+        droneBody.velocity.y += move.y * conf.ascend * dt;
+
+        state.battery -= conf.batteryDrain * dt * (state.autopilot ? 1.35 : 1);
+      }
+    }
+
+    function animate(now) {
+      requestAnimationFrame(animate);
+
+      const dt = Math.min(0.032, (now - sim.lastTime) / 1000 || 0.016);
+      sim.lastTime = now;
+
+      if (state.started && !state.gameOver) {
+        state.collisionCooldown = Math.max(0, state.collisionCooldown - dt);
+        state.speedPenaltyCooldown = Math.max(0, state.speedPenaltyCooldown - dt);
+
+        updateMovingObstacles(dt);
+        updatePlayerControl(dt);
+
+        world.step(1 / 60, dt, 3);
+        clampDroneBounds();
+
+        droneMesh.position.copy(droneBody.position);
+
+        // Keep camera from flipping too far upward/downward.
+        sim.pitch = Math.max(-1.35, Math.min(1.2, sim.pitch));
+        syncCamera();
+
+        checkHazards(dt);
+        goalCheck();
+
+        state.remainingTime -= dt;
+        state.totalTimeUsed += dt;
+
+        const speed = droneBody.velocity.length();
+        if (speed > 12.5 && state.speedPenaltyCooldown <= 0) {
+          state.battery -= 0.4;
+          state.speedPenaltyCooldown = 0.2;
+        }
+
+        measureSensorDistance();
+
+        if (state.remainingTime <= 0 || state.battery <= 0) {
+          finishMap(false);
+        }
+
+        updateHUD();
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    function beginGame() {
+      state.difficulty = difficultySelect.value;
+      overlay.style.display = 'none';
+      state.started = true;
+      hud.statusLine.style.color = 'var(--accent)';
+      loadMap(0);
+      canvas.requestPointerLock();
+    }
+
+    startBtn.addEventListener('click', beginGame);
+
+    document.addEventListener('pointerlockchange', () => {
+      sim.pointerLocked = document.pointerLockElement === canvas;
+    });
+
+    window.addEventListener('mousemove', (e) => {
+      if (!sim.pointerLocked || state.gameOver) return;
+      const sens = 0.0024;
+      sim.yaw -= e.movementX * sens;
+      sim.pitch -= e.movementY * sens;
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.code in keyState) {
+        keyState[e.code] = true;
+      }
+
+      if (e.code === 'KeyF' && state.started && !state.gameOver) {
+        state.autopilot = !state.autopilot;
+        hud.autopilot.textContent = state.autopilot ? 'ON' : 'OFF';
+        hud.autopilot.style.color = state.autopilot ? '#06a882' : '#17324b';
+        hud.statusLine.textContent = state.autopilot
+          ? '자동비행 모드 활성화 (F로 해제)'
+          : '수동 조작 모드';
+      }
+
+      if (e.code === 'KeyR' && state.started) {
+        loadMap(state.mapIndex);
+      }
+
+      if (e.code === 'Enter' && !state.started) {
+        beginGame();
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      if (e.code in keyState) {
+        keyState[e.code] = false;
+      }
+    });
+
+    window.addEventListener('click', () => {
+      if (state.started && !state.gameOver && !sim.pointerLocked) {
+        canvas.requestPointerLock();
+      }
+    });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    droneBody.addEventListener('collide', (event) => {
+      if (!state.started || state.gameOver) return;
+      if (event.body.mass === 0) {
+        applyCollisionPenalty(DIFFICULTY[state.difficulty].hitPenalty * 0.55, '벽 접촉');
+      }
+    });
+
+    hud.bestScore.textContent = String(state.bestScore);
+    hud.statusLine.textContent = '난이도를 고르고 START MISSION을 누르세요.';
+    animate(performance.now());
+  </script>
+</body>
+</html>
